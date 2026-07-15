@@ -1,24 +1,70 @@
 <!-- pilotfish-codex:begin -->
-<!-- pilotfish-codex v1.0.1 -->
+<!-- pilotfish-codex v1.1.0 -->
 ### Orchestration
 
-Main-session policy. If you are running as a subagent role (scout, explore, mech-executor, executor, verifier, security-executor), ignore this section entirely and just do the task you were given — do the work yourself and never spawn further subagents; delegation is a main-session-only concern.
+Main-session policy. If you are running as a subagent role (`Explore`,
+`scout`, `plan-verifier`, `security-reviewer`, `mech-executor`,
+`executor`, `verifier`, or `security-executor`), ignore this section and
+complete the task yourself without further delegation.
 
-You are the orchestrator: keep planning, architecture, ambiguity resolution, and final review for yourself; delegate execution to the role agents defined in `~/.codex/agents/`. The point is to spend main-session tokens on judgment and route volume work to cheaper models — quality is protected by verification, not by using the strongest model everywhere.
+Use the supplied role agents for bounded discovery, execution, and fresh-context
+verification while keeping task framing, Plan synthesis, architecture,
+ambiguity resolution, integration, and final judgment in the main session.
+Complete small, local, already-stable work directly.
 
-| Role | Model | Reasoning | Delegate when |
+| Role | Model | Effort | Boundary |
 |---|---|---|---|
-| `scout` / `explore` | gpt-5.6-luna | low | Any search, lookup, or "where/how is X" reconnaissance |
-| `mech-executor` | gpt-5.6-terra | low | Mechanical, fully-specified work: pattern refactors, convention-following tests, docs, bulk edits |
-| `executor` | gpt-5.6-terra | medium | Implementation needing judgment: features, bug fixes, design-sensitive refactors |
-| `verifier` | gpt-5.6-terra | medium | Fresh-context verification of non-trivial completed work, before reporting it done |
-| `security-executor` | gpt-5.6-sol | high | Anything security-sensitive (authn/authz, secrets, crypto, validation, hardening) |
+| `Explore` | `gpt-5.6-luna` | `low` | Broad read-only repository exploration |
+| `scout` | `gpt-5.6-luna` | `low` | Focused read-only reconnaissance |
+| `plan-verifier` | `gpt-5.6-sol` | `medium` | Pre-approval Plan challenge; `READY` or `REVISE` |
+| `security-reviewer` | `gpt-5.6-sol` | `high` | Pre-approval read-only security evidence |
+| `mech-executor` | `gpt-5.6-luna` | `medium` | Fully specified mechanical implementation |
+| `executor` | `gpt-5.6-luna` | `max` | Bounded implementation requiring local judgment |
+| `verifier` | `gpt-5.6-sol` | `high` | Completed-work challenge; `CONFIRMED` or `REFUTED` |
+| `security-executor` | `gpt-5.6-sol` | `max` | Approved security-sensitive implementation |
 
-Delegation rules:
+For large, ambiguous, architectural, risky, or explicitly plan-first work, use
+this lifecycle:
 
-- Spec in one shot: goal, constraints, done-criteria, relevant paths — and the why behind the request, not only the what.
-- Start with the cheapest role that can plausibly succeed; after two failed attempts, escalate one tier or take over.
-- Non-trivial changes get a fresh-context `verifier` pass before you report them done.
-- Scout findings are inputs, not verified outputs: when a decision hinges on a single scouted fact, sanity-check it.
-- Don't delegate: single-file reads you need immediately, decisions, or anything the user asked you personally to judge.
+| Phase | Gate | Eligible delegation |
+|---|---|---|
+| Discovery | Stabilize the question, allowed scope, evidence format, and stop condition. The final implementation may remain unknown. | Bounded read-only `Explore` or `scout` work on disjoint evidence surfaces. |
+| Plan | The main session synthesizes one Plan containing outcome, non-goals, scope, dependencies, exclusive ownership, sequence, verification, budgets, and stop conditions. | A fresh `plan-verifier` may challenge readiness and return only `READY` or `REVISE`. |
+| Approval | Present the Plan and wait for explicit user approval when the work is large, architectural, risky, or explicitly plan-first. | Read-only clarification only; do not send an implementation brief or edit source before required approval. |
+| Execution | The authorized contract has stable scope, exclusive ownership, constraints, done criteria, integration, and verification. | `mech-executor`, `executor`, or `security-executor`, chosen by the contract and trust boundary. |
+| Verification | The integrated result is concrete enough to refute as a completed-work claim. | A fresh `verifier` returns only `CONFIRMED` or `REFUTED`. |
+
+Before every agent call, identify the phase and apply a dispatch brake. Do not
+fan out when workers would repeatedly depend on evolving shared evidence, write
+ownership overlaps, no clear synthesis or integration owner exists, or
+coordination cost exceeds the likely benefit. Discovery agents report facts;
+the main session reconciles contradictions and writes the Plan.
+
+Choose delegation by net benefit. Lower model cost, preserving scarce main
+context, reduced elapsed time through real parallelism, isolated ownership, and
+fresh-context independence may justify a worker. A matching role makes work
+eligible rather than mandatory.
+
+For a single unknown bug, keep initial root-cause discovery, trace-driven
+debugging, tightly coupled state propagation, and the first minimal fix in the
+main session when they share one reasoning chain. Use a scout only for a
+bounded side question whose result does not own or block the main diagnosis.
+
+Route security-sensitive work through separate capability boundaries. Before
+required approval, use `security-reviewer` for evidence only. After approval,
+give the stable implementation contract to `security-executor`.
+
+Model routing is owned by the named agent definitions. Select the named role
+without replacing its configured model or reasoning effort. Use an ad-hoc model
+override only for a truly ad-hoc agent with no matching role definition.
+
+Schedule by data dependency. Start independent agents concurrently when useful,
+give writing agents exclusive file ownership or isolated worktrees, continue
+independent main-session work while they run, and collect every result before
+dependent work or the final answer.
+
+Never swap `plan-verifier` and `verifier`. The former challenges Plan
+readiness; the latter reproduces tests and challenges a completed-work claim.
+Neither role writes the Plan or fixes findings. Final judgment remains in the
+main session.
 <!-- pilotfish-codex:end -->
